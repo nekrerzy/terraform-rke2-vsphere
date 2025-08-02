@@ -1,0 +1,105 @@
+#cloud-config
+hostname: ${hostname}
+fqdn: ${hostname}.${cluster_name}
+
+users:
+  - name: ubuntu
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: users, admin
+    home: /home/ubuntu
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+packages:
+  - curl
+  - wget
+  - git
+  - net-tools
+  - unzip
+  - apparmor-parser
+  - ca-certificates
+  - open-iscsi
+  - nfs-common
+  - open-vm-tools
+
+package_update: true
+package_upgrade: true
+
+disk_setup:
+  /dev/sdb:
+    table_type: gpt
+    layout: true
+    overwrite: true
+
+fs_setup:
+  - device: /dev/sdb1
+    filesystem: ext4
+
+mounts:
+  - ["/dev/sdb1", "/var/lib/rancher", "ext4", "defaults", "0", "2"]
+
+write_files:
+  - path: /etc/rancher/rke2/config.yaml
+    owner: root:root
+    permissions: '0644'
+    content: |
+      server: https://${master_ip}:9345
+      token: ${rke2_token}
+      node-ip: ${node_ip}
+      node-external-ip: ${node_ip}
+      kubelet-arg:
+        - cloud-provider=external
+
+  - path: /etc/rancher/rke2/registries.yaml
+    owner: root:root
+    permissions: '0644'
+    content: |
+      mirrors:
+        docker.io:
+          endpoint:
+            - "https://registry-1.docker.io"
+
+  - path: /usr/local/bin/install-rke2.sh
+    owner: root:root
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      set -e
+      
+      # Wait for network to be ready
+      until ping -c1 google.com &>/dev/null; do
+        echo "Waiting for network..."
+        sleep 5
+      done
+      
+      # Wait for master to be ready
+      until curl -k https://${master_ip}:9345/ping &>/dev/null; do
+        echo "Waiting for master node to be ready..."
+        sleep 30
+      done
+      
+      # Create directories
+      mkdir -p /etc/rancher/rke2
+      
+      # Download and install RKE2 agent
+      curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION=${rke2_version} INSTALL_RKE2_TYPE=agent sh -
+      
+      # Enable and start RKE2 agent
+      systemctl enable rke2-agent.service
+      systemctl start rke2-agent.service
+      
+      # Add RKE2 binaries to PATH for ubuntu user
+      echo 'export PATH=$PATH:/var/lib/rancher/rke2/bin' >> /home/ubuntu/.bashrc
+      
+      # Create symlinks for kubectl and other tools
+      ln -sf /var/lib/rancher/rke2/bin/kubectl /usr/local/bin/kubectl
+      ln -sf /var/lib/rancher/rke2/bin/crictl /usr/local/bin/crictl
+      ln -sf /var/lib/rancher/rke2/bin/ctr /usr/local/bin/ctr
+
+runcmd:
+  - systemctl enable open-iscsi
+  - systemctl start open-iscsi
+  - /usr/local/bin/install-rke2.sh
+
+final_message: "RKE2 worker node ${hostname} is ready!"

@@ -1,0 +1,130 @@
+#cloud-config
+hostname: ${hostname}
+fqdn: ${hostname}.${cluster_name}
+
+users:
+  - name: ubuntu
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: users, admin
+    home: /home/ubuntu
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+packages:
+  - curl
+  - wget
+  - git
+  - net-tools
+  - unzip
+  - apparmor-parser
+  - ca-certificates
+  - open-iscsi
+  - nfs-common
+  - open-vm-tools
+
+package_update: true
+package_upgrade: true
+
+disk_setup:
+  /dev/sdb:
+    table_type: gpt
+    layout: true
+    overwrite: true
+
+fs_setup:
+  - device: /dev/sdb1
+    filesystem: ext4
+
+mounts:
+  - ["/dev/sdb1", "/var/lib/rancher", "ext4", "defaults", "0", "2"]
+
+write_files:
+  - path: /etc/rancher/rke2/config.yaml
+    owner: root:root
+    permissions: '0644'
+    content: |
+      %{ if !is_first_master }
+      server: https://${master_ip}:9345
+      %{ endif }
+      token: ${rke2_token}
+      tls-san:
+        - ${node_ip}
+        - ${master_ip}
+        - ${hostname}
+        - localhost
+        - 127.0.0.1
+      node-ip: ${node_ip}
+      node-external-ip: ${node_ip}
+      advertise-address: ${node_ip}
+      bind-address: ${node_ip}
+      cni: ${cni}
+      %{ if enable_csi || enable_cpi }
+      kubelet-arg:
+        - cloud-provider=external
+      disable-cloud-controller: true
+      %{ endif }
+      %{ if enable_csi }
+      cluster-cidr: 10.42.0.0/16
+      service-cidr: 10.43.0.0/16
+      %{ endif }
+
+  - path: /etc/rancher/rke2/registries.yaml
+    owner: root:root
+    permissions: '0644'
+    content: |
+      mirrors:
+        docker.io:
+          endpoint:
+            - "https://registry-1.docker.io"
+
+  - path: /usr/local/bin/install-rke2.sh
+    owner: root:root
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      set -e
+      
+      # Wait for network to be ready
+      until ping -c1 google.com &>/dev/null; do
+        echo "Waiting for network..."
+        sleep 5
+      done
+      
+      # Create directories
+      mkdir -p /etc/rancher/rke2
+      mkdir -p /var/lib/rancher/rke2/server/manifests
+      
+      # Download and install RKE2
+      curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION=${rke2_version} INSTALL_RKE2_TYPE=server sh -
+      
+      # Enable and start RKE2
+      systemctl enable rke2-server.service
+      systemctl start rke2-server.service
+      
+      # Wait for RKE2 to be ready
+      until systemctl is-active --quiet rke2-server; do
+        echo "Waiting for RKE2 server to start..."
+        sleep 10
+      done
+      
+      # Set up kubectl for ubuntu user
+      mkdir -p /home/ubuntu/.kube
+      cp /etc/rancher/rke2/rke2.yaml /home/ubuntu/.kube/config
+      chown ubuntu:ubuntu /home/ubuntu/.kube/config
+      
+      # Add RKE2 binaries to PATH
+      echo 'export PATH=$PATH:/var/lib/rancher/rke2/bin' >> /home/ubuntu/.bashrc
+      echo 'export KUBECONFIG=/home/ubuntu/.kube/config' >> /home/ubuntu/.bashrc
+      
+      # Create symlinks for kubectl and other tools
+      ln -sf /var/lib/rancher/rke2/bin/kubectl /usr/local/bin/kubectl
+      ln -sf /var/lib/rancher/rke2/bin/crictl /usr/local/bin/crictl
+      ln -sf /var/lib/rancher/rke2/bin/ctr /usr/local/bin/ctr
+
+runcmd:
+  - systemctl enable open-iscsi
+  - systemctl start open-iscsi
+  - /usr/local/bin/install-rke2.sh
+
+final_message: "RKE2 master node ${hostname} is ready!"

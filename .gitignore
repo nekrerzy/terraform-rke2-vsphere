@@ -1,0 +1,91 @@
+# Terraform State Files
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform/
+.terraform.lock.hcl
+terraform.tfplan
+crash.log
+
+# Generated Kubernetes Files
+kubeconfig
+vsphere-csi-config.yaml
+vsphere-cpi-config.yaml
+
+# Sensitive Files
+*.pem
+*.key
+*.crt
+*.csr
+id_rsa*
+*_rsa*
+*.p12
+*.pfx
+
+# Log Files
+*.log
+logs/
+crash.*.log
+
+# Temporary Files
+*.tmp
+*.temp
+.tmp/
+temp/
+
+# OS Generated Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# IDE and Editor Files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-*
+.atom/
+
+# Backup Files
+*.backup
+*.bak
+*.orig
+*~
+
+# Test and Development
+test-results/
+coverage/
+.coverage
+.pytest_cache/
+
+# Node.js (if using any JS tools)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python (if using any Python tools)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+
+# Documentation builds
+_site/
+.jekyll-cache/
+
+# Container images
+*.tar
+*.tar.gz
+docker-compose.override.yml

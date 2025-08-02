@@ -1,0 +1,50 @@
+# vSphere Connection Settings
+vsphere_server     = "vcenter.example.com"
+vsphere_user       = "administrator@vsphere.local"
+vsphere_password   = "your-password-here"
+vsphere_datacenter = "Datacenter"
+vsphere_cluster    = "Cluster1"
+vsphere_datastore  = "datastore1"
+vsphere_network    = "VM Network"
+
+# VM Template (must have cloud-init and VMware Tools)
+vm_template = "ubuntu-20.04-server-cloudimg-amd64"
+vm_folder   = "kubernetes"
+
+# Cluster Configuration
+cluster_name = "rke2-production"
+master_count = 3
+worker_count = 3
+
+# Master Node Resources
+master_cpu        = 4
+master_memory     = 8192
+master_disk_size  = 100
+
+# Worker Node Resources
+worker_cpu        = 4
+worker_memory     = 8192
+worker_disk_size  = 100
+
+# Additional SAN Storage Disk (per node)
+additional_disk_size = 500
+
+# Network Configuration
+network_cidr     = "192.168.1.0/24"
+gateway          = "192.168.1.1"
+dns_servers      = ["192.168.1.10", "8.8.8.8"]
+master_ip_start  = "192.168.1.10"
+worker_ip_start  = "192.168.1.20"
+domain_name      = "k8s.local"
+
+# SSH Key (paste your public key here)
+ssh_public_key = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQC... your-public-key-here"
+
+# RKE2 Configuration (Latest February 2025)
+rke2_version       = "v1.32.2+rke2r1"
+kubernetes_version = "v1.32.2"
+cni               = "canal"
+
+# vSphere Integration
+enable_vsphere_csi = true
+enable_vsphere_cpi = true
